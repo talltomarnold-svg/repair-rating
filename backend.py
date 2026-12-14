@@ -230,7 +230,7 @@ def get_shop_ratings():
     return results
 
 @app.route("/save-scan", methods=["POST"])
-def save_scan():
+def save_scan_route():
     data = request.json or {}
     email = data.get("user_email", "anonymous")
     entry = {
