@@ -1,0 +1,15 @@
+{
+  "last_updated": "2026-12-14",
+  "source": "manual + pricing bot",
+  "references": {
+    "HC3Z-1A014-B": {"price": 681.87, "note": "OEM Ford list", "is_oem": true},
+    "HC32A1014B": {"price": 681.87, "note": "OEM Ford list", "is_oem": true},
+    "515082": {"price": 550.00, "note": "OEM-equivalent hub assembly range", "is_oem": false},
+    "18B4997": {"price": 180.00, "note": "Reman caliper benchmark", "is_oem": false},
+    "DG1069": {"price": 95.00, "note": "Premium pad set benchmark", "is_oem": false},
+    "68033RGS": {"price": 160.00, "note": "Rotor benchmark", "is_oem": false},
+    "582000RGS": {"price": 120.00, "note": "Rotor benchmark", "is_oem": false},
+    "2230019": {"price": 25.00, "note": "Cabin filter typical", "is_oem": false},
+    "15582100000": {"price": 206.00, "note": "Tire chain benchmark", "is_oem": false}
+  }
+}
