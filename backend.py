@@ -52,14 +52,23 @@ def extract_from_pdf(pdf_path):
     wo_number = wo_match.group(0).replace(" ", "").upper() if wo_match else "Unknown"
     total_match = re.search(r"(Estimated Total|Total|Amount Due)\s*[:$]?\s*([\d,]+\.\d{2})", text, re.IGNORECASE)
     total = float(total_match.group(2).replace(",", "")) if total_match else 0.0
+    # Look for 17-character VIN
+    vin_match = re.search(r"\b([A-HJ-NPR-Z0-9]{17})\b", text.upper())
+    vin = vin_match.group(1) if vin_match else None
+    # Look for year + make
     year_make = re.search(r"\b(19[9]\d|20[0-2]\d)\b\s*([A-Za-z]{3,})", text)
     vehicle = "Unknown vehicle"
+    known_makes = {"Honda", "Toyota", "Ford", "Chevrolet", "Chevy", "Dodge", "Jeep", "Bmw", "Mercedes", "Nissan", "Hyundai", "Kia", "Subaru", "Volkswagen", "Audi", "Lexus", "Acura", "Mazda", "GMC", "Ram", "Buick", "Cadillac", "Lincoln", "Chrysler"}
     if year_make:
         year = year_make.group(1)
         make = year_make.group(2).title()
-        known_makes = {"Honda", "Toyota", "Ford", "Chevrolet", "Chevy", "Dodge", "Jeep", "Bmw", "Mercedes", "Nissan", "Hyundai", "Kia", "Subaru", "Volkswagen", "Audi", "Lexus", "Acura", "Mazda", "GMC", "Ram"}
         if make in known_makes or make.upper() in {"BMW", "GMC"}:
             vehicle = f"{year} {make}"
+    # If we have a VIN but no vehicle, note it
+    if vin and vehicle == "Unknown vehicle":
+        vehicle = f"VIN {vin}"
+    elif vin:
+        vehicle += f" (VIN {vin})"
     # Simple job description from keywords
     text_lower = text.lower()
     if "brake" in text_lower:
