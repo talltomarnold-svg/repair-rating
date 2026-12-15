@@ -114,6 +114,7 @@ def evaluate():
         "parts_vs_msrp_percent": parts_pct,
         "labor_hours_billed": labor_billed,
         "labor_hours_flat_rate": labor_flat,
+        "job_description": extracted.get("job_description", "repair"),
         "line_items_found": 0,
         "confidence": "medium",
         "message": "Evaluation complete",
