@@ -35,6 +35,29 @@ def save_history(history):
 
 SCAN_HISTORY = load_history()
 
+def decode_vin(vin):
+    """Basic VIN decode for year and make."""
+    if not vin or len(vin) != 17:
+        return None, None
+    # Year from position 10 (index 9)
+    year_codes = {
+        'A': 2010, 'B': 2011, 'C': 2012, 'D': 2013, 'E': 2014, 'F': 2015,
+        'G': 2016, 'H': 2017, 'J': 2018, 'K': 2019, 'L': 2020, 'M': 2021,
+        'N': 2022, 'P': 2023, 'R': 2024, 'S': 2025, 'T': 2026,
+        '1': 2001, '2': 2002, '3': 2003, '4': 2004, '5': 2005,
+        '6': 2006, '7': 2007, '8': 2008, '9': 2009
+    }
+    year = year_codes.get(vin[9], None)
+    # Make from WMI (first 3 chars) — common US examples
+    wmi = vin[:3]
+    makes = {
+        '1HG': 'Honda', '1FA': 'Ford', '1G1': 'Chevrolet', '1C4': 'Jeep',
+        '1N4': 'Nissan', '5YJ': 'Tesla', 'WBA': 'BMW', 'WDD': 'Mercedes',
+        '3GN': 'Chevrolet', '1J4': 'Jeep', '2HG': 'Honda', '1FT': 'Ford'
+    }
+    make = makes.get(wmi, None)
+    return year, make
+
 def extract_from_pdf(pdf_path):
     """Basic PDF text extraction."""
     try:
@@ -64,6 +87,10 @@ def extract_from_pdf(pdf_path):
         make = year_make.group(2).title()
         if make in known_makes or make.upper() in {"BMW", "GMC"}:
             vehicle = f"{year} {make}"
+    if vin and vehicle == "Unknown vehicle":
+        vin_year, vin_make = decode_vin(vin)
+        if vin_year and vin_make:
+            vehicle = f"{vin_year} {vin_make}"
     # If we have a VIN but no vehicle, note it
     if vin and vehicle == "Unknown vehicle":
         vehicle = f"VIN {vin}"
