@@ -8,8 +8,10 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 import json
 import os
+import re
 from pathlib import Path
 from datetime import datetime
+import pdfplumber
 
 def extract_from_pdf(pdf_path):
     """Improved extraction of work order data from PDF text."""
