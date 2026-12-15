@@ -40,21 +40,33 @@ def extract_from_pdf(pdf_path):
     try:
         import pdfplumber
     except ImportError:
-        return {"wo_number": "Unknown", "vehicle": "Unknown", "estimated_total": 0, "line_items": []}
+        return {"wo_number": "Unknown", "vehicle": "Unknown", "estimated_total": 0, "line_items": [], "job_description": "Repair"}
     text = ""
     try:
         with pdfplumber.open(pdf_path) as pdf:
             for page in pdf.pages:
                 text += (page.extract_text() or "") + "\n"
     except Exception:
-        return {"wo_number": "Unknown", "vehicle": "Unknown", "estimated_total": 0, "line_items": []}
+        return {"wo_number": "Unknown", "vehicle": "Unknown", "estimated_total": 0, "line_items": [], "job_description": "Repair"
     wo_match = re.search(r"(W0\d{6}|WO\s*#?\s*\d+)", text, re.IGNORECASE)
     wo_number = wo_match.group(0).replace(" ", "").upper() if wo_match else "Unknown"
     total_match = re.search(r"(Estimated Total|Total|Amount Due)\s*[:$]?\s*([\d,]+\.\d{2})", text, re.IGNORECASE)
     total = float(total_match.group(2).replace(",", "")) if total_match else 0.0
     year_make = re.search(r"(\d{4})\s*/?\s*([A-Za-z]+)", text)
     vehicle = f"{year_make.group(1)} {year_make.group(2)}" if year_make else "Unknown vehicle"
-    return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": []}
+    # Simple job description from keywords
+    text_lower = text.lower()
+    if "brake" in text_lower:
+        job = "brake job"
+    elif "hub" in text_lower or "bearing" in text_lower:
+        job = "hub/bearing replacement"
+    elif "tire" in text_lower:
+        job = "tire service"
+    elif "starter" in text_lower:
+        job = "starter replacement"
+    else:
+        job = "mechanical repair"
+    return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job}
 
 @app.route("/health")
 def health():
