@@ -7,8 +7,6 @@ Accepts a work order PDF, extracts structured data, runs evaluation, returns JSO
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import json
-import re
-import pdfplumber
 import os
 from pathlib import Path
 from datetime import datetime
@@ -69,6 +67,7 @@ def extract_from_pdf(pdf_path):
 
 # Import evaluation logic
 import sys
+import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).parent))
 from repair_evaluation_prototype import evaluate_work_order, PreScanAnswers, WorkOrder, LineItem
@@ -95,8 +94,6 @@ def load_history():
 
 def save_history(history):
     HISTORY_FILE.write_text(json.dumps(history, indent=2))
-
-SCAN_HISTORY = load_history()
 
 from db import init_db, save_scan, get_user_scans, get_shop_stats
 init_db()
@@ -189,6 +186,9 @@ def evaluate():
         "parts_score": 80,
         "labor_score": 82,
         "completeness_score": 80,
+        "parts_vs_msrp_percent": 12,
+        "labor_hours_billed": 2.0,
+        "labor_hours_flat_rate": 1.7,
         "line_items_found": line_count,
         "confidence": confidence,
         "message": "Extracted from PDF. Full scoring available for recognized formats.",
@@ -340,6 +340,15 @@ def export_result(wo_number):
                 lines.append(f"Flags: {', '.join(scan['flags'])}")
             return "\n".join(lines), 200, {"Content-Type": "text/plain"}
     return "Not found", 404
+
+@app.route("/")
+def index():
+    return jsonify({
+        "service": "Repair Rating API",
+        "status": "ok",
+        "version": "0.1.0",
+        "endpoints": ["/health", "/evaluate", "/my-scans", "/shops", "/stats", "/export"]
+    })
 
 @app.route("/health")
 def health():
