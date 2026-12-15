@@ -67,12 +67,21 @@ def extract_from_pdf(pdf_path):
         "raw_text_preview": text[:600]
     }
 
-# Import evaluation logic
-import sys
+# Import evaluation logic (optional for health check)
 import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).parent))
-from repair_evaluation_prototype import evaluate_work_order, PreScanAnswers, WorkOrder, LineItem
+try:
+    from repair_evaluation_prototype import evaluate_work_order, PreScanAnswers, WorkOrder, LineItem
+except Exception as e:
+    print(f"Warning: evaluation module not loaded: {e}")
+    evaluate_work_order = None
+
+from db import init_db, save_scan, get_user_scans, get_shop_stats
+try:
+    init_db()
+except Exception as e:
+    print(f"Warning: db init failed: {e}")
 
 import logging
 logging.basicConfig(level=logging.INFO)
