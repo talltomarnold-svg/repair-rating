@@ -47,7 +47,7 @@ def extract_from_pdf(pdf_path):
             for page in pdf.pages:
                 text += (page.extract_text() or "") + "\n"
     except Exception:
-        return {"wo_number": "Unknown", "vehicle": "Unknown", "estimated_total": 0, "line_items": [], "job_description": "Repair"
+        return {"wo_number": "Unknown", "vehicle": "Unknown", "estimated_total": 0, "line_items": [], "job_description": "Repair"}
     wo_match = re.search(r"(W0\d{6}|WO\s*#?\s*\d+)", text, re.IGNORECASE)
     wo_number = wo_match.group(0).replace(" ", "").upper() if wo_match else "Unknown"
     total_match = re.search(r"(Estimated Total|Total|Amount Due)\s*[:$]?\s*([\d,]+\.\d{2})", text, re.IGNORECASE)
