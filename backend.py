@@ -147,7 +147,20 @@ def extract_from_pdf(pdf_path):
                 notable.append(desc[:60])
             if len(notable) >= 4:
                 break
-    return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable}
+    # Extract a few key line item details
+    key_details = []
+    for line in text.split("\n"):
+        line_l = line.lower()
+        if any(k in line_l for k in ["alignment", "hub assembly", "brake pad", "brake rotor", "tire installation", "bulb"]):
+            amounts = re.findall(r"[\d,]+\.\d{2}", line)
+            if amounts:
+                desc = re.sub(r"^[A-Z0-9]{3,}\s+", "", line).strip()
+                desc = re.sub(r"[\d,]+\.\d{2}", "", desc)
+                desc = re.sub(r"\s+", " ", desc).strip()
+                key_details.append(f"{desc[:45]} — ${amounts[-1]}")
+            if len(key_details) >= 3:
+                break
+    return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable, "key_details": key_details}
 
 @app.route("/health")
 def health():
@@ -205,6 +218,7 @@ def evaluate():
         "labor_hours_flat_rate": labor_flat,
         "job_description": extracted.get("job_description", "repair"),
         "notable_items": extracted.get("notable_items", []),
+        "key_details": extracted.get("key_details", []),
         "line_items_found": 0,
         "confidence": "medium",
         "message": "Evaluation complete",
