@@ -127,13 +127,20 @@ def extract_from_pdf(pdf_path):
     if not services:
         services.append("mechanical repair")
     job = ", ".join(services)
-    # Pull a few notable billed amounts for the explanation
+    # Pull cleaner notable items
     notable = []
     for line in text.split("\n"):
-        if any(k in line.lower() for k in ["tire", "alignment", "bulb", "filter", "wiper"]):
-            m = re.search(r"([\d,]+\.\d{2})", line)
-            if m:
-                notable.append(line.strip()[:80])
+        line_l = line.lower()
+        if any(k in line_l for k in ["tire", "alignment", "bulb", "filter", "wiper", "road hazard", "disposal"]):
+            # Try to grab a dollar amount
+            amounts = re.findall(r"[\d,]+\.\d{2}", line)
+            amount = amounts[-1] if amounts else ""
+            # Clean the description
+            desc = re.sub(r"\s+", " ", line).strip()
+            if amount:
+                notable.append(f"{desc[:60]} — ${amount}")
+            else:
+                notable.append(desc[:70])
             if len(notable) >= 4:
                 break
     return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable}
