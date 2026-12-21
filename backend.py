@@ -78,7 +78,7 @@ def extract_from_pdf(pdf_path):
     total = float(total_match.group(2).replace(",", "")) if total_match else 0.0
     # Prefer explicit Year/Make and Model fields from the work order
     year_make_explicit = re.search(r"Vehicle Year/Make:\s*(\d{4})\s*/\s*([A-Za-z]+)", text, re.IGNORECASE)
-    model_explicit = re.search(r"Vehicle Model:\s*([^\n]+)", text, re.IGNORECASE)
+    model_explicit = re.search(r"Vehicle Model:\s*([A-Za-z0-9 \-]+?)(?:\s*Mileage|\n|$)", text, re.IGNORECASE)
     vehicle = "Unknown vehicle"
     if year_make_explicit:
         year = year_make_explicit.group(1)
