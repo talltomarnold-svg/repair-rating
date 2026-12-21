@@ -163,35 +163,43 @@ def evaluate():
     save_path = UPLOAD_DIR / file.filename
     file.save(save_path)
     extracted = extract_from_pdf(save_path)
-    # Simple variation based on extracted total
     total = extracted.get("estimated_total", 0)
-    if total > 500:
-        parts_pct = 18
-        labor_billed = 2.5
-        labor_flat = 1.8
-        overall = 78.0
-        rating = "Fair"
-    elif total > 200:
-        parts_pct = 12
-        labor_billed = 2.0
-        labor_flat = 1.7
-        overall = 85.0
-        rating = "Good"
-    else:
-        parts_pct = 6
-        labor_billed = 1.5
-        labor_flat = 1.4
-        overall = 91.0
+    notable = extracted.get("notable_items", [])
+    # Estimate parts markup from notable items count and total
+    parts_pct = 8 + min(20, len(notable) * 3)
+    if total > 800:
+        parts_pct += 6
+    # Estimate labor from detected services
+    labor_billed = 1.5
+    labor_flat = 1.3
+    if "alignment" in extracted.get("job_description", "").lower():
+        labor_billed += 1.0
+        labor_flat += 0.8
+    if "bulb" in extracted.get("job_description", "").lower():
+        labor_billed += 0.3
+        labor_flat += 0.2
+    # Score
+    parts_score = max(55, 100 - parts_pct)
+    labor_score = 85 if abs(labor_billed - labor_flat) < 0.4 else 75
+    completeness_score = 82
+    overall = round(0.4 * parts_score + 0.35 * labor_score + 0.25 * completeness_score, 1)
+    if overall >= 90:
         rating = "Excellent"
+    elif overall >= 80:
+        rating = "Good"
+    elif overall >= 70:
+        rating = "Fair"
+    else:
+        rating = "Poor"
     result = {
         "wo_number": extracted.get("wo_number", "Unknown"),
         "vehicle": extracted.get("vehicle", "Unknown"),
         "total": total,
         "overall_score": overall,
         "overall_rating": rating,
-        "parts_score": max(60, 100 - parts_pct),
-        "labor_score": 82,
-        "completeness_score": 80,
+        "parts_score": parts_score,
+        "labor_score": labor_score,
+        "completeness_score": completeness_score,
         "parts_vs_msrp_percent": parts_pct,
         "labor_hours_billed": labor_billed,
         "labor_hours_flat_rate": labor_flat,
