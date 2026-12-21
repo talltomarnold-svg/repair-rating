@@ -99,18 +99,24 @@ def extract_from_pdf(pdf_path):
             vehicle = f"{year} vehicle (VIN {vin})"
         else:
             vehicle = f"VIN {vin}"
-    # Simple job description from keywords
+    # Detect multiple services from keywords
     text_lower = text.lower()
+    services = []
+    if any(w in text_lower for w in ["tire", "tyre", "alignment", "mount", "balance"]):
+        services.append("tires & alignment")
+    if any(w in text_lower for w in ["bulb", "light", "lamp"]):
+        services.append("bulb replacement")
+    if any(w in text_lower for w in ["wiper", "cabin filter", "cabin air", "filter"]):
+        services.append("filters & wipers")
     if "brake" in text_lower:
-        job = "brake job"
-    elif "hub" in text_lower or "bearing" in text_lower:
-        job = "hub/bearing replacement"
-    elif "tire" in text_lower:
-        job = "tire service"
-    elif "starter" in text_lower:
-        job = "starter replacement"
-    else:
-        job = "mechanical repair"
+        services.append("brakes")
+    if any(w in text_lower for w in ["hub", "bearing"]):
+        services.append("hub/bearing")
+    if "starter" in text_lower:
+        services.append("starter")
+    if not services:
+        services.append("mechanical repair")
+    job = ", ".join(services)
     return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job}
 
 @app.route("/health")
