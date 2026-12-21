@@ -127,7 +127,16 @@ def extract_from_pdf(pdf_path):
     if not services:
         services.append("mechanical repair")
     job = ", ".join(services)
-    return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job}
+    # Pull a few notable billed amounts for the explanation
+    notable = []
+    for line in text.split("\n"):
+        if any(k in line.lower() for k in ["tire", "alignment", "bulb", "filter", "wiper"]):
+            m = re.search(r"([\d,]+\.\d{2})", line)
+            if m:
+                notable.append(line.strip()[:80])
+            if len(notable) >= 4:
+                break
+    return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable}
 
 @app.route("/health")
 def health():
@@ -176,6 +185,7 @@ def evaluate():
         "labor_hours_billed": labor_billed,
         "labor_hours_flat_rate": labor_flat,
         "job_description": extracted.get("job_description", "repair"),
+        "notable_items": extracted.get("notable_items", []),
         "line_items_found": 0,
         "confidence": "medium",
         "message": "Evaluation complete",
