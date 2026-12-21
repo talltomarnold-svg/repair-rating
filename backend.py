@@ -109,19 +109,18 @@ def extract_from_pdf(pdf_path):
                 vehicle = f"{year} vehicle (VIN {vin})"
             else:
                 vehicle = f"VIN {vin}"
-    # Detect services more carefully (require stronger signals)
+    # Detect services from specific phrases
     text_lower = text.lower()
     services = []
-    tire_count = text_lower.count("tire") + text_lower.count("alignment")
-    if tire_count >= 2:
-        services.append("tires & alignment")
-    if text_lower.count("brake") >= 2 or "brake job" in text_lower or "brake pad" in text_lower:
+    if any(p in text_lower for p in ["front brake service", "brake pad", "brake rotor", "brake fluid exchange"]):
         services.append("brakes")
-    if text_lower.count("hub") >= 1 or text_lower.count("bearing") >= 1:
+    if any(p in text_lower for p in ["wheel hub", "hub assembly", "hub r&r", "bearing and hub"]):
         services.append("hub/bearing")
-    if text_lower.count("bulb") >= 1 or "light bulb" in text_lower:
+    if any(p in text_lower for p in ["tire installation", "tire package", "alignment", "mount & spin"]):
+        services.append("tires & alignment")
+    if any(p in text_lower for p in ["miniature bulb", "light bulb", "bulb with installation"]):
         services.append("bulb replacement")
-    if text_lower.count("filter") >= 1 or "wiper" in text_lower:
+    if any(p in text_lower for p in ["cabin air filter", "cabin filter", "wiper"]):
         services.append("filters & wipers")
     if "starter" in text_lower:
         services.append("starter")
