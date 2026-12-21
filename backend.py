@@ -137,13 +137,14 @@ def extract_from_pdf(pdf_path):
         if any(k in line_l for k in ["tire", "alignment", "bulb", "filter", "wiper", "road hazard", "disposal", "cabin"]):
             amounts = re.findall(r"[\d,]+\.\d{2}", line)
             amount = amounts[-1] if amounts else ""
-            # Remove product code at the start if present
+            # Remove product code and trailing numbers
             desc = re.sub(r"^[A-Z0-9]{3,}\s+", "", line).strip()
-            desc = re.sub(r"\s+", " ", desc)
+            desc = re.sub(r"[\d,]+\.\d{2}", "", desc)  # strip amounts from description
+            desc = re.sub(r"\s+", " ", desc).strip()
             if amount:
-                notable.append(f"{desc[:55]} — ${amount}")
+                notable.append(f"{desc[:50]} — ${amount}")
             else:
-                notable.append(desc[:65])
+                notable.append(desc[:60])
             if len(notable) >= 4:
                 break
     return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable}
