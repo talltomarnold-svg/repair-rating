@@ -76,29 +76,39 @@ def extract_from_pdf(pdf_path):
     wo_number = wo_match.group(0).replace(" ", "").upper() if wo_match else "Unknown"
     total_match = re.search(r"(Estimated Total|Total|Amount Due)\s*[:$]?\s*([\d,]+\.\d{2})", text, re.IGNORECASE)
     total = float(total_match.group(2).replace(",", "")) if total_match else 0.0
-    # Look for 17-character VIN
-    vin_match = re.search(r"\b([A-HJ-NPR-Z0-9]{17})\b", text.upper())
-    vin = vin_match.group(1) if vin_match else None
-    # Look for year + make
-    year_make = re.search(r"\b(19[9]\d|20[0-2]\d)\b\s*([A-Za-z]{3,})", text)
+    # Prefer explicit Year/Make and Model fields from the work order
+    year_make_explicit = re.search(r"Vehicle Year/Make:\s*(\d{4})\s*/\s*([A-Za-z]+)", text, re.IGNORECASE)
+    model_explicit = re.search(r"Vehicle Model:\s*([^\n]+)", text, re.IGNORECASE)
     vehicle = "Unknown vehicle"
-    known_makes = {"Honda", "Toyota", "Ford", "Chevrolet", "Chevy", "Dodge", "Jeep", "Bmw", "Mercedes", "Nissan", "Hyundai", "Kia", "Subaru", "Volkswagen", "Audi", "Lexus", "Acura", "Mazda", "GMC", "Ram", "Buick", "Cadillac", "Lincoln", "Chrysler"}
-    if year_make:
-        year = year_make.group(1)
-        make = year_make.group(2).title()
-        if make in known_makes or make.upper() in {"BMW", "GMC"}:
-            vehicle = f"{year} {make}"
-    # If we have a VIN, try to decode
-    if vin:
-        year, make, model = decode_vin(vin)
-        if year and make and model:
-            vehicle = f"{year} {make} {model}"
-        elif year and make:
-            vehicle = f"{year} {make} (model not decoded from VIN {vin})"
-        elif year:
-            vehicle = f"{year} vehicle (VIN {vin})"
-        else:
-            vehicle = f"VIN {vin}"
+    if year_make_explicit:
+        year = year_make_explicit.group(1)
+        make = year_make_explicit.group(2).title()
+        model = model_explicit.group(1).strip() if model_explicit else ""
+        vehicle = f"{year} {make} {model}".strip()
+    else:
+        # Look for 17-character VIN
+        vin_match = re.search(r"\b([A-HJ-NPR-Z0-9]{17})\b", text.upper())
+        vin = vin_match.group(1) if vin_match else None
+        # Look for year + make
+        year_make = re.search(r"\b(19[9]\d|20[0-2]\d)\b\s*([A-Za-z]{3,})", text)
+        vehicle = "Unknown vehicle"
+        known_makes = {"Honda", "Toyota", "Ford", "Chevrolet", "Chevy", "Dodge", "Jeep", "Bmw", "Mercedes", "Nissan", "Hyundai", "Kia", "Subaru", "Volkswagen", "Audi", "Lexus", "Acura", "Mazda", "GMC", "Ram", "Buick", "Cadillac", "Lincoln", "Chrysler"}
+        if year_make:
+            year = year_make.group(1)
+            make = year_make.group(2).title()
+            if make in known_makes or make.upper() in {"BMW", "GMC"}:
+                vehicle = f"{year} {make}"
+        # If we have a VIN, try to decode
+        if vin:
+            year, make, model = decode_vin(vin)
+            if year and make and model:
+                vehicle = f"{year} {make} {model}"
+            elif year and make:
+                vehicle = f"{year} {make} (model not decoded from VIN {vin})"
+            elif year:
+                vehicle = f"{year} vehicle (VIN {vin})"
+            else:
+                vehicle = f"VIN {vin}"
     # Detect multiple services from keywords
     text_lower = text.lower()
     services = []
