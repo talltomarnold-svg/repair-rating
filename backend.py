@@ -165,7 +165,7 @@ def extract_from_pdf(pdf_path):
     shop_address = ""
     shop_city = ""
     for index, line in enumerate(shop_header):
-        if not re.match(r"Dobbs\s+Tire\s*(?:&|and)\s*Auto\s+Centers?\b", line, re.IGNORECASE):
+        if not re.match(r"Dobbs\s+(?:Tires?|Auto)\b", line, re.IGNORECASE):
             continue
         shop_name = "Dobbs Tire & Auto Centers"
         following = shop_header[index + 1:index + 3]
