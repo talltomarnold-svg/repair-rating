@@ -176,6 +176,11 @@ def extract_from_pdf(pdf_path):
                 shop_address = address.group(0)
                 shop_city = f"{city.group(1).strip().title()}, {city.group(2).upper()}"
         break
+    if shop_name == "Unknown shop" and any(
+        re.fullmatch(r"Dobbs(?:\s+Tire\s*(?:&|and)\s*Auto)?", line, re.IGNORECASE)
+        for line in shop_header
+    ):
+        shop_name = "Dobbs Tire & Auto Centers"
     return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable, "key_details": key_details, "shop_name": shop_name, "shop_address": shop_address, "shop_city": shop_city}
 
 @app.route("/health")
