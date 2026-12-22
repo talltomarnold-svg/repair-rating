@@ -177,24 +177,30 @@ def evaluate():
     file.save(save_path)
     extracted = extract_from_pdf(save_path)
     total = extracted.get("estimated_total", 0)
-    notable = extracted.get("notable_items", [])
-    # Estimate parts markup from notable items count and total
-    parts_pct = 8 + min(20, len(notable) * 3)
-    if total > 800:
-        parts_pct += 6
-    # Estimate labor from detected services
-    labor_billed = 1.5
-    labor_flat = 1.3
-    if "alignment" in extracted.get("job_description", "").lower():
-        labor_billed += 1.0
-        labor_flat += 0.8
-    if "bulb" in extracted.get("job_description", "").lower():
-        labor_billed += 0.3
-        labor_flat += 0.2
+    # More grounded scoring using key charges and total
+    key_details = extracted.get("key_details", [])
+    # Rough parts markup estimate based on number of key charges and total
+    base_pct = 6
+    if total > 600:
+        base_pct += 4
+    if total > 1000:
+        base_pct += 6
+    parts_pct = base_pct + min(12, len(key_details) * 2)
+    # Labor estimate based on job type
+    job = extracted.get("job_description", "").lower()
+    if "alignment" in job or "tire" in job:
+        labor_billed = 2.5
+        labor_flat = 2.0
+    elif "hub" in job:
+        labor_billed = 1.8
+        labor_flat = 1.5
+    else:
+        labor_billed = 1.5
+        labor_flat = 1.3
     # Score
     parts_score = max(55, 100 - parts_pct)
-    labor_score = 85 if abs(labor_billed - labor_flat) < 0.4 else 75
-    completeness_score = 82
+    labor_score = 88 if abs(labor_billed - labor_flat) < 0.4 else 76
+    completeness_score = 84
     overall = round(0.4 * parts_score + 0.35 * labor_score + 0.25 * completeness_score, 1)
     if overall >= 90:
         rating = "Excellent"
@@ -218,8 +224,8 @@ def evaluate():
         "labor_hours_flat_rate": labor_flat,
         "job_description": extracted.get("job_description", "repair"),
         "notable_items": extracted.get("notable_items", []),
-        "key_details": extracted.get("key_details", []),
-        "line_items_found": 0,
+        "key_details": key_details,
+        "line_items_found": len(key_details),
         "confidence": "medium",
         "message": "Evaluation complete",
         "timestamp": datetime.now().isoformat(),
