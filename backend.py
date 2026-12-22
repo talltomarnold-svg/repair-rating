@@ -160,7 +160,11 @@ def extract_from_pdf(pdf_path):
                 key_details.append(f"{desc[:45]} — ${amounts[-1]}")
             if len(key_details) >= 3:
                 break
-    return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable, "key_details": key_details}
+    shop_header = " ".join(text.splitlines()[:15])
+    shop_name = "Unknown shop"
+    if re.search(r"\bDobbs\s+Tire\s*(?:&|and)\s*Auto\s+Centers?\b", shop_header, re.IGNORECASE):
+        shop_name = "Dobbs Tire & Auto Centers"
+    return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable, "key_details": key_details, "shop_name": shop_name}
 
 @app.route("/health")
 def health():
@@ -225,6 +229,7 @@ def evaluate():
         "job_description": extracted.get("job_description", "repair"),
         "notable_items": extracted.get("notable_items", []),
         "key_details": key_details,
+        "shop_name": extracted.get("shop_name", "Unknown shop"),
         "line_items_found": len(key_details),
         "confidence": "medium",
         "message": "Evaluation complete",
