@@ -165,13 +165,13 @@ def extract_from_pdf(pdf_path):
     shop_address = ""
     shop_city = ""
     for index, line in enumerate(shop_header):
-        if not re.fullmatch(r"Dobbs\s+Tire\s*(?:&|and)\s*Auto\s+Centers?", line, re.IGNORECASE):
+        if not re.match(r"Dobbs\s+Tire\s*(?:&|and)\s*Auto\s+Centers?\b", line, re.IGNORECASE):
             continue
         shop_name = "Dobbs Tire & Auto Centers"
         following = shop_header[index + 1:index + 3]
         if len(following) == 2:
             address = re.fullmatch(r"\d{1,6} [A-Za-z0-9 .'-]{2,50} (?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane)\.?", following[0], re.IGNORECASE)
-            city = re.fullmatch(r"([A-Za-z .'-]+),?\s+(MO|IL)\s+\d{5}(?:-\d{4})?", following[1], re.IGNORECASE)
+            city = re.fullmatch(r"([A-Za-z .'-]+),?\s+(MO|IL)(?:\s+\d{5}(?:-\d{4})?)?", following[1], re.IGNORECASE)
             if address and city:
                 shop_address = address.group(0)
                 shop_city = f"{city.group(1).strip().title()}, {city.group(2).upper()}"
