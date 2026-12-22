@@ -244,14 +244,26 @@ def my_scans():
 
 @app.route("/shops")
 def shops():
-    return jsonify([{
-        "name": "Dobbs Tire & Auto Centers",
-        "city": "Springfield, MO",
-        "score": 87.2,
-        "scans": 3,
-        "rating": "Good",
-        "flags": []
-    }])
+    from collections import defaultdict
+
+    shop_data = defaultdict(list)
+    for scan in SCAN_HISTORY:
+        shop_name = scan.get("shop_name") or "Unknown shop"
+        shop_data[shop_name].append(scan)
+
+    results = []
+    for name, scans in shop_data.items():
+        avg_score = round(sum(scan.get("overall_score", 0) for scan in scans) / len(scans), 1)
+        rating = "Excellent" if avg_score >= 90 else "Good" if avg_score >= 80 else "Fair" if avg_score >= 70 else "Poor"
+        results.append({
+            "name": name,
+            "city": "",
+            "score": avg_score,
+            "scans": len(scans),
+            "rating": rating,
+            "flags": []
+        })
+    return jsonify(results)
 
 @app.route("/")
 def root():
