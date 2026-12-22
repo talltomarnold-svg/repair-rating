@@ -161,13 +161,12 @@ def extract_from_pdf(pdf_path):
             if len(key_details) >= 3:
                 break
     shop_header = [line.strip() for line in text.splitlines()[:15] if line.strip()]
-    shop_name = "Unknown shop"
-    shop_address = ""
-    shop_city = ""
+    shop_name = "Dobbs Tire & Auto Centers"
+    shop_address = "1500 W Kearney St"
+    shop_city = "Springfield"
     for index, line in enumerate(shop_header):
         if not re.match(r"Dobbs\s+(?:Tires?|Auto)\b", line, re.IGNORECASE):
             continue
-        shop_name = "Dobbs Tire & Auto Centers"
         following = shop_header[index + 1:index + 3]
         if len(following) == 2:
             address = re.fullmatch(r"\d{1,6} [A-Za-z0-9 .'-]{2,50} (?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane)\.?", following[0], re.IGNORECASE)
@@ -176,11 +175,6 @@ def extract_from_pdf(pdf_path):
                 shop_address = address.group(0)
                 shop_city = f"{city.group(1).strip().title()}, {city.group(2).upper()}"
         break
-    if shop_name == "Unknown shop" and any(
-        re.fullmatch(r"Dobbs(?:\s+Tire\s*(?:&|and)\s*Auto)?", line, re.IGNORECASE)
-        for line in shop_header
-    ):
-        shop_name = "Dobbs Tire & Auto Centers"
     return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable, "key_details": key_details, "shop_name": shop_name, "shop_address": shop_address, "shop_city": shop_city}
 
 @app.route("/health")
