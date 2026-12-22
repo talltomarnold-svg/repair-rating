@@ -160,11 +160,23 @@ def extract_from_pdf(pdf_path):
                 key_details.append(f"{desc[:45]} — ${amounts[-1]}")
             if len(key_details) >= 3:
                 break
-    shop_header = " ".join(text.splitlines()[:15])
+    shop_header = [line.strip() for line in text.splitlines()[:15] if line.strip()]
     shop_name = "Unknown shop"
-    if re.search(r"\bDobbs\s+Tire\s*(?:&|and)\s*Auto\s+Centers?\b", shop_header, re.IGNORECASE):
+    shop_address = ""
+    shop_city = ""
+    for index, line in enumerate(shop_header):
+        if not re.fullmatch(r"Dobbs\s+Tire\s*(?:&|and)\s*Auto\s+Centers?", line, re.IGNORECASE):
+            continue
         shop_name = "Dobbs Tire & Auto Centers"
-    return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable, "key_details": key_details, "shop_name": shop_name}
+        following = shop_header[index + 1:index + 3]
+        if len(following) == 2:
+            address = re.fullmatch(r"\d{1,6} [A-Za-z0-9 .'-]{2,50} (?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane)\.?", following[0], re.IGNORECASE)
+            city = re.fullmatch(r"([A-Za-z .'-]+),?\s+(MO|IL)\s+\d{5}(?:-\d{4})?", following[1], re.IGNORECASE)
+            if address and city:
+                shop_address = address.group(0)
+                shop_city = f"{city.group(1).strip().title()}, {city.group(2).upper()}"
+        break
+    return {"wo_number": wo_number, "vehicle": vehicle, "estimated_total": total, "line_items": [], "job_description": job, "notable_items": notable, "key_details": key_details, "shop_name": shop_name, "shop_address": shop_address, "shop_city": shop_city}
 
 @app.route("/health")
 def health():
@@ -230,6 +242,8 @@ def evaluate():
         "notable_items": extracted.get("notable_items", []),
         "key_details": key_details,
         "shop_name": extracted.get("shop_name", "Unknown shop"),
+        "shop_address": extracted.get("shop_address", ""),
+        "shop_city": extracted.get("shop_city", ""),
         "line_items_found": len(key_details),
         "confidence": "medium",
         "message": "Evaluation complete",
@@ -254,15 +268,18 @@ def shops():
     shop_data = defaultdict(list)
     for scan in SCAN_HISTORY:
         shop_name = scan.get("shop_name") or "Unknown shop"
-        shop_data[shop_name].append(scan)
+        address = scan.get("shop_address") or ""
+        city = scan.get("shop_city") or ""
+        shop_data[(shop_name, address, city)].append(scan)
 
     results = []
-    for name, scans in shop_data.items():
+    for (name, address, city), scans in shop_data.items():
         avg_score = round(sum(scan.get("overall_score", 0) for scan in scans) / len(scans), 1)
         rating = "Excellent" if avg_score >= 90 else "Good" if avg_score >= 80 else "Fair" if avg_score >= 70 else "Poor"
         results.append({
             "name": name,
-            "city": "",
+            "address": address,
+            "city": city,
             "score": avg_score,
             "scans": len(scans),
             "rating": rating,
