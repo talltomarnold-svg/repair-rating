@@ -4,7 +4,9 @@ Repair Rating backend — clean version with comparative scoring.
 """
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+from hashlib import sha256
 import json
+from threading import Lock
 import os
 import re
 from shutil import which
@@ -25,21 +27,23 @@ def ocr_available():
     return pytesseract is not None and which("tesseract") is not None
 
 HISTORY_FILE = Path("/tmp/scan_history.json")
-SCAN_HISTORY = []
+HISTORY_LOCK = Lock()
 
 def load_history():
     if HISTORY_FILE.exists():
         try:
-            return json.loads(HISTORY_FILE.read_text())
+            return json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
         except Exception:
             return []
     return []
 
-def save_history(history):
-    try:
-        HISTORY_FILE.write_text(json.dumps(history[-500:], indent=2))
-    except Exception:
-        pass
+def store_scan(scan):
+    with HISTORY_LOCK:
+        history = [scan, *SCAN_HISTORY[:499]]
+        temporary = HISTORY_FILE.with_suffix(".tmp")
+        temporary.write_text(json.dumps(history, indent=2), encoding="utf-8")
+        temporary.replace(HISTORY_FILE)
+        SCAN_HISTORY[:] = history
 
 SCAN_HISTORY = load_history()
 
@@ -278,16 +282,61 @@ def evaluate():
         "timestamp": datetime.now().isoformat(),
         "user_email": request.form.get("user_email", "anonymous")
     }
-    SCAN_HISTORY.insert(0, result)
-    save_history(SCAN_HISTORY)
+    try:
+        store_scan(result)
+    except OSError:
+        app.logger.exception("Could not store evaluation history")
     return jsonify(result)
+
+SAVED_SCAN_FIELDS = ("wo_number", "overall_score", "overall_rating", "vehicle")
+
+
+def scan_device_id():
+    key = request.headers.get("X-Scan-Key", "")
+    if re.fullmatch(r"[A-Za-z0-9_-]{43}=", key):
+        return sha256(key.encode("ascii")).hexdigest()
+    return None
+
+
+@app.route("/save-scan", methods=["POST"])
+def save_scan():
+    device_id = scan_device_id()
+    if device_id is None:
+        return jsonify({"error": "Scan access key required"}), 401
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Expected a JSON scan"}), 400
+    email = data.get("user_email")
+    if not isinstance(email, str) or not re.fullmatch(r"[^@\s]+@[^@\s]+", email.strip()) or len(email) > 254:
+        return jsonify({"error": "Valid email required"}), 400
+    score = data.get("overall_score")
+    if type(score) not in (int, float) or not 0 <= score <= 100:
+        return jsonify({"error": "Invalid scan score"}), 400
+    if any(not isinstance(data.get(field), str) or not 0 < len(data[field].strip()) <= 255
+           for field in ("wo_number", "overall_rating", "vehicle")):
+        return jsonify({"error": "Invalid work order, rating, or vehicle"}), 400
+    scan = {field: data[field] for field in SAVED_SCAN_FIELDS}
+    scan.update(user_email=email.strip().lower(), scan_device_id=device_id)
+    try:
+        store_scan(scan)
+    except OSError:
+        app.logger.exception("Could not save scan")
+        return jsonify({"error": "Scan could not be saved"}), 503
+    return jsonify({"saved": True}), 201
+
 
 @app.route("/my-scans")
 def my_scans():
     email = request.args.get("email", "").strip().lower()
-    if not email:
-        return jsonify([])
-    return jsonify([s for s in SCAN_HISTORY if s.get("user_email", "").lower() == email][:20])
+    device_id = scan_device_id()
+    if device_id is None:
+        return jsonify({"error": "Scan access key required"}), 401
+    scans = [{field: scan[field] for field in SAVED_SCAN_FIELDS}
+             for scan in SCAN_HISTORY
+             if scan.get("user_email") == email and scan.get("scan_device_id") == device_id]
+    response = jsonify({"scans": scans[:20]})
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 @app.route("/shops")
 def shops():
@@ -295,6 +344,8 @@ def shops():
 
     shop_data = defaultdict(list)
     for scan in SCAN_HISTORY:
+        if "scan_device_id" in scan:
+            continue
         shop_name = scan.get("shop_name") or "Unknown shop"
         address = scan.get("shop_address") or ""
         city = scan.get("shop_city") or ""
@@ -327,7 +378,7 @@ def shop_scans():
 
 @app.route("/")
 def root():
-    return jsonify({"status": "ok", "service": "repair-rating", "endpoints": ["/health", "/evaluate", "/my-scans", "/shops", "/shop-scans"]})
+    return jsonify({"status": "ok", "service": "repair-rating", "endpoints": ["/health", "/evaluate", "/save-scan", "/my-scans", "/shops", "/shop-scans"]})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
