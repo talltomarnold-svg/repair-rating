@@ -286,9 +286,19 @@ def shops():
         })
     return jsonify(results)
 
+@app.route("/shop-scans")
+def shop_scans():
+    name = request.args.get("name", "")
+    address = request.args.get("address", "")
+    city = request.args.get("city", "")
+    for shop in shops().get_json():
+        if (shop["name"], shop["address"], shop["city"]) == (name, address, city):
+            return jsonify({key: shop[key] for key in ("name", "address", "city", "score", "scans", "rating")})
+    return jsonify({"score": 0, "scans": 0, "rating": "N/A"})
+
 @app.route("/")
 def root():
-    return jsonify({"status": "ok", "service": "repair-rating", "endpoints": ["/health", "/evaluate", "/my-scans", "/shops"]})
+    return jsonify({"status": "ok", "service": "repair-rating", "endpoints": ["/health", "/evaluate", "/my-scans", "/shops", "/shop-scans"]})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
