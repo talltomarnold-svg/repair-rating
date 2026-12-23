@@ -7,14 +7,22 @@ from flask_cors import CORS
 import json
 import os
 import re
+from shutil import which
 from pathlib import Path
 from datetime import datetime
 
 app = Flask(__name__)
 CORS(app)
 
-UPLOAD_DIR = Path("/tmp/uploads")
-UPLOAD_DIR.mkdir(exist_ok=True)
+try:
+    import pytesseract
+    from PIL import Image, ImageOps
+except ImportError:
+    pytesseract = None
+
+
+def ocr_available():
+    return pytesseract is not None and which("tesseract") is not None
 
 HISTORY_FILE = Path("/tmp/scan_history.json")
 SCAN_HISTORY = []
@@ -72,6 +80,10 @@ def extract_from_pdf(pdf_path):
                 text += (page.extract_text() or "") + "\n"
     except Exception:
         return {"wo_number": "Unknown", "vehicle": "Unknown", "estimated_total": 0, "line_items": [], "job_description": "Repair"}
+    return parse_work_order_text(text)
+
+
+def parse_work_order_text(text):
     wo_match = re.search(r"(W0\d{6}|WO\s*#?\s*\d+)", text, re.IGNORECASE)
     wo_number = wo_match.group(0).replace(" ", "").upper() if wo_match else "Unknown"
     total_match = re.search(r"(Estimated Total|Total|Amount Due)\s*[:$]?\s*([\d,]+\.\d{2})", text, re.IGNORECASE)
@@ -179,18 +191,35 @@ def extract_from_pdf(pdf_path):
 
 @app.route("/health")
 def health():
-    return jsonify({"status": "ok", "scans": len(SCAN_HISTORY)})
+    return jsonify({"status": "ok", "scans": len(SCAN_HISTORY), "ocr_available": ocr_available()})
 
 @app.route("/evaluate", methods=["POST"])
 def evaluate():
     if "file" not in request.files:
         return jsonify({"error": "No file uploaded"}), 400
     file = request.files["file"]
-    if not file.filename or not file.filename.lower().endswith(".pdf"):
-        return jsonify({"error": "Please upload a PDF"}), 400
-    save_path = UPLOAD_DIR / file.filename
-    file.save(save_path)
-    extracted = extract_from_pdf(save_path)
+    filename = (file.filename or "").lower()
+    if filename.endswith(".pdf"):
+        extracted = extract_from_pdf(file.stream)
+    elif filename.endswith((".jpg", ".jpeg", ".png")):
+        if not ocr_available():
+            return jsonify({"error": "Photo OCR is unavailable on this server"}), 503
+        try:
+            with Image.open(file.stream, formats=("JPEG", "PNG")) as image:
+                if image.width * image.height > 40_000_000:
+                    return jsonify({"error": "Photo exceeds 40 megapixels"}), 413
+                text = pytesseract.image_to_string(
+                    ImageOps.exif_transpose(image).convert("RGB"), timeout=30
+                )
+        except Image.DecompressionBombError:
+            return jsonify({"error": "Photo exceeds 40 megapixels"}), 413
+        except (OSError, RuntimeError):
+            return jsonify({"error": "Could not read the work order photo"}), 422
+        if not text.strip():
+            return jsonify({"error": "No readable text found in the photo"}), 422
+        extracted = parse_work_order_text(text)
+    else:
+        return jsonify({"error": "Please upload a PDF, JPG, or PNG"}), 400
     total = extracted.get("estimated_total", 0)
     # More grounded scoring using key charges and total
     key_details = extracted.get("key_details", [])
